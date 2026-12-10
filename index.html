@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<!--
+  互动歌单 · 究极精简版 · 右侧常驻滚动拉条版（重构版）
+  (c) 2026 檀悟生 · 免费个人自用，禁止商用与代做收费
+  基于 檀悟生 的互动歌单框架改造
+  完整许可见同目录 .md 文件末尾「使用许可」
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>落落的互动歌单</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=ZCOOL+QingKe+HuangYou&family=Noto+Sans+SC:wght@400;700&display=swap">
+<style>
+/* ============ 黑白漫画 · 纯曲库 ============ */
+:root{
+  --ink:#482765;
+  --ink-2:#684783;
+  --ink-3:#9276a8;
+  --paper:#f4efff;
+  --sans:"Noto Sans SC",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --disp:"ZCOOL QingKe HuangYou","Noto Sans SC",sans-serif;
+  --sx:4px; /* 硬边框阴影偏移，元素可覆盖 */
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background-color:var(--paper);
+  background-image:radial-gradient(rgba(72,39,101,.055) .7px,transparent .8px);
+  background-size:7px 7px;
+  color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+.page{max-width:760px;margin:0 auto;padding-bottom:26px}
+
+/* ---------- 通用：硬边框 + 偏移阴影；按压位移 ---------- */
+.inkbox{border:3px solid var(--ink);box-shadow:var(--sx) var(--sx) 0 var(--ink)}
+.press:active{transform:translate(2px,2px);box-shadow:none}
+.press-lg:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+
+/* ---------- 报头 ---------- */
+.masthead{position:relative;background:var(--ink);color:#fff;padding:22px 18px 18px;overflow:hidden;border-bottom:3px solid var(--ink)}
+.masthead::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.12;
+  background-image:radial-gradient(#fff 1.1px,transparent 1.2px);background-size:8px 8px}
+.mastrow{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{margin:0;font-family:var(--disp);font-weight:400;font-size:42px;line-height:.95;letter-spacing:5px}
+.countpill{flex:0 0 auto;border:2px solid #fff;border-radius:999px;padding:4px 13px;font-size:12px;letter-spacing:1px;white-space:nowrap}
+.hatch{height:9px;background:repeating-linear-gradient(45deg,var(--ink) 0 2px,transparent 2px 9px);opacity:.9}
+
+/* ---------- 搜索 ---------- */
+.searchrow{padding:18px 18px 0}
+.searchbox{display:flex;align-items:center;gap:9px;height:54px;padding:0 13px;background:#fff;border-radius:10px}
+.searchbox:focus-within{box-shadow:4px 4px 0 var(--ink),inset 0 0 0 2px rgba(72,39,101,.12)}
+.searchbox svg{width:19px;height:19px;flex:0 0 auto;stroke:var(--ink);fill:none;stroke-width:2.4}
+.searchbox input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-family:var(--sans);font-size:15px;color:var(--ink)}
+.searchbox input::placeholder{color:var(--ink-3)}
+.searchbox input::-webkit-search-cancel-button,
+.searchbox input::-webkit-search-decoration{-webkit-appearance:none;appearance:none}
+.clearbtn{flex:0 0 auto;width:26px;height:26px;border:2px solid var(--ink);border-radius:50%;background:#fff;
+  color:var(--ink);font-size:12px;line-height:1;cursor:pointer;display:none;padding:0}
+.clearbtn.show{display:block}
+
+/* ---------- 按钮区 ---------- */
+.btnrow{display:flex;gap:10px;padding:14px 18px 0}
+.ghostbtn{flex:1;height:46px;display:flex;align-items:center;justify-content:center;gap:7px;
+  background:#fff;border-radius:10px;
+  font-family:var(--disp);font-size:17px;letter-spacing:1.5px;color:var(--ink);cursor:pointer}
+.badge{display:none;background:var(--ink);color:#fff;border-radius:999px;font-size:11px;line-height:1;padding:4px 7px}
+.badge.show{display:inline-block}
+.sortmini{font-family:var(--sans);font-size:11px;color:var(--ink-3);max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.randrow{padding:12px 18px 0}
+.randbtn{width:100%;height:54px;background:var(--ink);color:#fff;border:3px solid var(--ink);border-radius:10px;
+  box-shadow:5px 5px 0 rgba(72,39,101,.28);font-family:var(--disp);font-size:19px;letter-spacing:3px;cursor:pointer}
+
+/* ---------- 结果头 ---------- */
+.resulthead{display:flex;align-items:baseline;justify-content:space-between;padding:20px 18px 12px;font-size:13px;color:var(--ink-2);letter-spacing:.5px}
+.resetlink{background:none;border:0;padding:0 0 2px;border-bottom:2px solid var(--ink);color:var(--ink);font-size:12px;cursor:pointer;font-family:var(--sans)}
+
+/* ---------- 卡片 ---------- */
+.grid{display:grid;grid-template-columns:1fr;gap:15px;padding:0 18px}
+@media(min-width:620px){.grid{grid-template-columns:1fr 1fr}}
+.card{--sx:5px;position:relative;display:flex;flex-direction:column;gap:7px;padding:26px 14px 14px;
+  background:#fff;border-radius:8px;transition:transform .1s,box-shadow .1s}
+.card::before{content:"";position:absolute;top:3px;right:3px;width:62px;height:42px;pointer-events:none;
+  background-image:radial-gradient(var(--ink) 1.1px,transparent 1.2px);background-size:5px 5px;
+  opacity:.28;border-radius:0 5px 0 0}
+.no{position:absolute;top:-3px;left:-3px;background:var(--ink);color:#fff;font-family:var(--disp);
+  font-size:12px;letter-spacing:1.5px;padding:3px 9px;border-radius:6px 0 6px 0}
+.ct{font-family:var(--disp);font-size:21px;line-height:1.28;letter-spacing:.5px;word-break:break-all;padding-right:52px}
+.ca{font-size:13px;color:var(--ink-3);letter-spacing:.5px}
+.tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tag{font-size:11px;font-weight:700;line-height:1.5;border:2px solid var(--ink);border-radius:999px;padding:1px 9px}
+.tag.g{background:var(--ink);color:#fff}
+.meta{font-size:11px;color:var(--ink-3);margin-left:auto;letter-spacing:.5px}
+.lyricmatch{margin-top:2px;padding:7px 10px;border-left:4px solid var(--ink);background:rgba(72,39,101,.05);
+  font-family:"KaiTi","STKaiti",serif;font-size:13px;color:var(--ink-2);line-height:1.55}
+.releasedate{font-size:11px;color:var(--ink-3);letter-spacing:.5px}
+.copy{--sx:3px;width:100%;margin-top:4px;padding:9px 0;background:#fff;color:var(--ink);border-radius:8px;
+  font-family:var(--disp);font-size:15px;letter-spacing:1.5px;cursor:pointer}
+.copy:active{background:var(--ink);color:#fff}
+
+/* ---------- 空状态 ---------- */
+.empty{--sx:5px;grid-column:1/-1;position:relative;padding:34px 20px;text-align:center;background:#fff;
+  border-radius:12px;font-size:14px;color:var(--ink-2)}
+
+footer{margin-top:26px;text-align:center;font-size:12px;color:var(--ink-3);letter-spacing:1px}
+
+/* ---------- 抽屉 ---------- */
+#backdrop{position:fixed;inset:0;z-index:55;background:rgba(72,39,101,.42);opacity:0;pointer-events:none;transition:opacity .25s}
+#backdrop.show{opacity:1;pointer-events:auto}
+body.lock{overflow:hidden;position:fixed;left:0;right:0;width:100%}
+#filterWrap,#sortWrap{position:fixed;left:0;right:0;bottom:0;z-index:60;max-height:78vh;overflow:auto;
+  background:#fff;border-top:3px solid var(--ink);border-radius:16px 16px 0 0;
+  padding:12px 18px calc(22px + env(safe-area-inset-bottom));
+  transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);overscroll-behavior:contain}
+#filterWrap.open,#sortWrap.open{transform:translateY(0)}
+.grabber{width:44px;height:5px;border-radius:3px;background:var(--ink);opacity:.9;margin:0 auto 14px}
+.fhead{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.fhead .t{font-family:var(--disp);font-size:24px;letter-spacing:2px}
+.freset{margin-left:auto;border:2px solid var(--ink);background:#fff;border-radius:999px;padding:6px 12px;
+  font-size:12px;font-family:var(--sans);color:var(--ink);box-shadow:2px 2px 0 var(--ink);cursor:pointer;white-space:nowrap}
+.done{border:3px solid var(--ink);background:var(--ink);color:#fff;border-radius:999px;padding:7px 18px;
+  font-family:var(--disp);font-size:15px;letter-spacing:2px;box-shadow:3px 3px 0 rgba(72,39,101,.3);cursor:pointer}
+.fgroup{margin-bottom:16px}
+.flabel{display:flex;align-items:center;gap:7px;margin-bottom:9px;font-family:var(--disp);font-size:16px;letter-spacing:1px}
+.flabel::before{content:"";width:5px;height:15px;background:var(--ink);border-radius:1px}
+.fhint{display:none;margin-left:auto;font-family:var(--sans);font-size:11px;letter-spacing:0;color:var(--ink-3)}
+.fchips{display:flex;flex-wrap:wrap;gap:8px}
+/* 每个筛选组都套一个虚线框；内容超出时再加底部渐隐 + 标题右侧提示，滚到底提示消失 */
+.fscroll{position:relative}
+.fchips.scroll{max-height:152px;overflow:auto;padding:8px 10px 8px 8px;overscroll-behavior:contain;
+  border:2px dashed var(--ink-3);border-radius:12px;background:#fafaf8}
+.fgroup.more:not(.atend) .fhint{display:inline-block}
+.fscroll::after{content:"";position:absolute;left:4px;right:4px;bottom:4px;height:28px;border-radius:0 0 10px 10px;
+  pointer-events:none;background:linear-gradient(transparent,#fafaf8 90%);opacity:0;transition:opacity .15s}
+.fgroup.more:not(.atend) .fscroll::after{opacity:1}
+.chip{min-height:40px;padding:7px 13px;background:#fff;border:2px solid var(--ink);border-radius:999px;
+  font-family:var(--sans);font-size:13px;color:var(--ink);box-shadow:2px 2px 0 var(--ink);cursor:pointer;transition:.1s}
+.chip.on{background:var(--ink);color:#fff;box-shadow:2px 2px 0 rgba(72,39,101,.35)}
+.chip.letter{min-width:41px;padding:7px 7px;text-align:center;font-family:var(--sans);font-weight:700;font-size:14px}
+.sortopts{display:grid;gap:12px}
+.sortopt{position:relative;width:100%;text-align:left;padding:14px 44px 14px 15px;background:#fff;
+  border-radius:10px;font-family:var(--sans);cursor:pointer}
+.sortopt strong{display:block;font-size:16px;font-weight:700;letter-spacing:.5px}
+.sortopt small{display:block;margin-top:4px;font-size:12px;color:var(--ink-3);line-height:1.6}
+.sortopt::after{content:"✓";position:absolute;right:16px;top:50%;transform:translateY(-50%) scale(.7);
+  font-size:22px;color:var(--ink);opacity:0;transition:.15s}
+.sortopt.on{background:#f0f0ee}
+.sortopt.on::after{opacity:1;transform:translateY(-50%) scale(1)}
+
+/* ---------- 随机弹窗 ---------- */
+.modal{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:22px;background:rgba(72,39,101,.58)}
+.modal.show{display:flex}
+.sheet{position:relative;width:100%;max-width:352px;background:#fff;border:3px solid var(--ink);
+  border-radius:10px;box-shadow:9px 9px 0 rgba(0,0,0,.55);padding:22px 20px 20px;text-align:center;overflow:hidden}
+.sheet::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.06;
+  background:repeating-linear-gradient(45deg,var(--ink) 0 2px,transparent 2px 11px)}
+.sheet .st{position:relative;font-family:var(--disp);font-size:19px;letter-spacing:3px;margin-bottom:16px}
+.seal{position:relative;width:98px;height:98px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;
+  background:var(--ink);color:#fff;border-radius:10px;font-family:var(--disp);font-size:52px;
+  box-shadow:5px 5px 0 rgba(72,39,101,.25)}
+.seal.spinning{animation:spin .9s cubic-bezier(.2,.7,.2,1)}
+@keyframes spin{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}
+.status{position:relative;font-size:13px;color:var(--ink-3);letter-spacing:1px;min-height:20px}
+.result{position:relative;display:none;margin-top:4px}
+.result.show{display:block}
+.rt{font-family:var(--disp);font-size:27px;line-height:1.25;letter-spacing:1px;word-break:break-all}
+.ra{font-size:13px;color:var(--ink-3);margin-top:4px}
+.rtags{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:9px}
+.rbtns{display:flex;gap:9px;margin-top:16px}
+.rbtn{--sx:3px;flex:1;padding:10px 0;border-radius:8px;font-family:var(--disp);
+  font-size:15px;letter-spacing:1px;background:#fff;color:var(--ink);cursor:pointer}
+.rbtn.solid{background:var(--ink);color:#fff}
+.rbtn.close{flex:0 0 64px;box-shadow:none;border-width:2px}
+
+/* ---------- toast ---------- */
+#toast{position:fixed;left:50%;bottom:34px;transform:translate(-50%,14px);z-index:90;
+  max-width:82vw;padding:11px 18px;background:var(--ink);color:#fff;border:2px solid #fff;
+  border-radius:8px;font-size:13px;letter-spacing:.5px;opacity:0;pointer-events:none;transition:.25s}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- 右侧常驻滚动拉条 ---------- */
+html{scrollbar-width:none}
+html::-webkit-scrollbar{width:0;height:0;display:none}
+#rail{--sx:3px;position:fixed;top:50%;right:9px;transform:translateY(-50%);z-index:45;
+  width:24px;height:min(62vh,520px);
+  background:#fff;border-radius:999px;
+  touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none;transition:opacity .2s}
+#rail.dim{opacity:.3;pointer-events:none}
+#rail:focus-visible{outline:3px dashed var(--ink);outline-offset:3px}
+#railTicks{position:absolute;left:0;right:0;top:4px;bottom:4px;pointer-events:none}
+#railTicks i{position:absolute;left:50%;transform:translateX(-50%);width:9px;height:2px;
+  background:var(--ink);opacity:.3;border-radius:1px}
+#railThumb{position:absolute;left:50%;transform:translateX(-50%);top:4px;width:14px;height:40px;
+  background-color:var(--ink);border-radius:999px;cursor:grab;
+  background-image:radial-gradient(rgba(255,255,255,.5) 1px,transparent 1.1px);background-size:4px 4px}
+#rail.drag #railThumb{cursor:grabbing}
+#rail.idle #railThumb{opacity:.45;cursor:default}
+#railBubble{position:absolute;right:calc(100% + 10px);top:24px;transform:translateY(-50%);
+  background:#fff;border:2px solid var(--ink);border-radius:8px;box-shadow:3px 3px 0 var(--ink);
+  padding:4px 10px;font-family:var(--disp);font-size:13px;letter-spacing:1px;white-space:nowrap;
+  opacity:0;pointer-events:none;transition:opacity .18s}
+#railBubble.show{opacity:1}
+@media(max-width:860px){
+  .page{padding-right:36px}
+  .masthead,.hatch{margin-right:-36px}
+  #rail{right:6px;width:22px}
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="masthead">
+    <div class="mastrow">
+      <h1>落落的互动歌单</h1>
+      <span class="countpill" id="totalPill"></span>
+    </div>
+  </header>
+  <div class="hatch"></div>
+
+  <div class="searchrow">
+    <div class="searchbox inkbox">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5l-4-4"/></svg>
+      <input id="q" type="search" placeholder="搜歌名、歌手或歌词" autocomplete="off" aria-label="搜索：歌名、歌手或歌词">
+      <button class="clearbtn" id="clearQ" aria-label="清空">✕</button>
+    </div>
+  </div>
+
+  <div class="btnrow">
+    <button class="ghostbtn inkbox press-lg" id="filterToggle" aria-expanded="false">筛选<span class="badge" id="fabBadge"></span></button>
+    <button class="ghostbtn inkbox press-lg" id="sortToggle" aria-expanded="false">排序<span class="sortmini" id="sortMini">默认</span></button>
+  </div>
+
+  <div class="randrow">
+    <button class="randbtn press-lg" id="btnRandom">随机抽一首</button>
+  </div>
+
+  <div class="resulthead">
+    <span>共 <b id="rc"></b> 首</span>
+    <button class="resetlink" id="resetLink">清空条件</button>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <footer>♪ 点「复制」把歌名带去点歌</footer>
+</div>
+
+<div id="backdrop"></div>
+
+<aside id="filterWrap" role="dialog" aria-label="筛选歌单">
+  <div class="grabber"></div>
+  <div class="fhead">
+    <span class="t">筛选</span>
+    <button class="freset press" id="resetAll">清空筛选</button>
+    <button class="done" id="doneFilter">完成</button>
+  </div>
+  <div class="fgroup"><div class="flabel">曲风<span class="fhint">下滑查看更多 ▾</span></div><div class="fscroll"><div class="fchips scroll" data-key="g"></div></div></div>
+  <div class="fgroup"><div class="flabel">歌名字数<span class="fhint">下滑查看更多 ▾</span></div><div class="fscroll"><div class="fchips scroll" data-key="b"></div></div></div>
+  <div class="fgroup"><div class="flabel">拼音首字母<span class="fhint">下滑查看更多 ▾</span></div><div class="fscroll"><div class="fchips scroll" data-key="p"></div></div></div>
+  <div class="fgroup"><div class="flabel">情绪<span class="fhint">下滑查看更多 ▾</span></div><div class="fscroll"><div class="fchips scroll" data-key="m"></div></div></div>
+</aside>
+
+<aside id="sortWrap" role="dialog" aria-label="排序方式">
+  <div class="grabber"></div>
+  <div class="fhead">
+    <span class="t">排序</span>
+    <button class="done" id="doneSort">完成</button>
+  </div>
+  <div class="sortopts">
+    <button class="sortopt inkbox press on" data-sort="default"><strong>默认顺序</strong><small>保持曲库里原有的排列</small></button>
+    <button class="sortopt inkbox press" data-sort="alpha"><strong>拼音首字母</strong><small>按歌名首字母 A → Z，同字母按全名拼音</small></button>
+    <button class="sortopt inkbox press" data-sort="date"><strong>发行时间</strong><small>按发行年月从旧到新</small></button>
+  </div>
+</aside>
+
+<div class="modal" id="randModal">
+  <div class="sheet inkbox" style="--sx:9px">
+    <div class="st">随机抽一首</div>
+    <div class="seal" id="randomSeal">音</div>
+    <div class="status" id="randStatus">寻曲中…</div>
+    <div class="result" id="randResult">
+      <div class="rt" id="randTitle"></div>
+      <div class="ra" id="randArtist"></div>
+      <div class="rtags" id="randTags"></div>
+      <div class="rbtns">
+        <button class="rbtn inkbox press" id="randAgain">再来</button>
+        <button class="rbtn solid inkbox press" id="randCopy">复制歌名</button>
+        <button class="rbtn close" id="randClose">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<div id="rail" class="inkbox" role="slider" tabindex="0" aria-label="滚动拉条" aria-orientation="vertical"
+     aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <div id="railTicks"></div>
+  <div id="railThumb"></div>
+  <div id="railBubble"></div>
+</div>
+
+<script>
+/* ==================== 曲库：改这里 ====================
+   字段：t 歌名 | a 歌手（多人用 / 分隔）| g 曲风 | m 情绪 | n 歌名字数
+         p 拼音首字母 | date 发行年月（YYYY-MM）| py 全名拼音（字母排序用）       */
+const RAW = [{"t":"落","a":"未注明歌手","g":"流行","m":"平静","n":1,"p":"#","date":"","py":""},{"t":"堕","a":"未注明歌手","g":"流行","m":"平静","n":1,"p":"#","date":"","py":""},{"t":"叹","a":"未注明歌手","g":"流行","m":"平静","n":1,"p":"#","date":"","py":""},{"t":"荒","a":"未注明歌手","g":"流行","m":"平静","n":1,"p":"#","date":"","py":""},{"t":"窗","a":"未注明歌手","g":"流行","m":"平静","n":1,"p":"#","date":"","py":""},{"t":"锈","a":"未注明歌手","g":"流行","m":"平静","n":1,"p":"#","date":"","py":""},{"t":"空心","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"慢冷","a":"未注明歌手","g":"流行","m":"伤感","n":2,"p":"#","date":"","py":""},{"t":"陷阱","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"落差","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"诀爱","a":"未注明歌手","g":"流行","m":"甜蜜","n":2,"p":"#","date":"","py":""},{"t":"关山酒","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"三国恋","a":"未注明歌手","g":"国风","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"专情","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"想起","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"青花","a":"未注明歌手","g":"流行","m":"欢快","n":2,"p":"#","date":"","py":""},{"t":"东西","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"缓缓","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"泡沫","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"怎叹","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"你走","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"美人鱼","a":"未注明歌手","g":"流行","m":"甜蜜","n":3,"p":"#","date":"","py":""},{"t":"青花瓷","a":"未注明歌手","g":"流行","m":"欢快","n":3,"p":"#","date":"","py":""},{"t":"他他他","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"断钗","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"知我","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"座位","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"千年","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"着魔","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"琴师","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"闲庭絮","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"虞兮叹","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"千年泪","a":"未注明歌手","g":"流行","m":"伤感","n":3,"p":"#","date":"","py":""},{"t":"喂猪","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"偏爱","a":"未注明歌手","g":"流行","m":"甜蜜","n":2,"p":"#","date":"","py":""},{"t":"花海","a":"未注明歌手","g":"流行","m":"欢快","n":2,"p":"#","date":"","py":""},{"t":"不删","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"后来","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"云水谣","a":"未注明歌手","g":"流行","m":"治愈","n":3,"p":"#","date":"","py":""},{"t":"氧化氢","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"桃花诺","a":"未注明歌手","g":"流行","m":"欢快","n":3,"p":"#","date":"","py":""},{"t":"月牙湾","a":"未注明歌手","g":"国风","m":"治愈","n":3,"p":"#","date":"","py":""},{"t":"赤伶","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"传奇","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"天后","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"宿敌","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"黄昏","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"心墙","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"逆战","a":"未注明歌手","g":"摇滚","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"善变","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"影子说","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"发香","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"着迷","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"七寸","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"雨爱","a":"未注明歌手","g":"流行","m":"甜蜜","n":2,"p":"#","date":"","py":""},{"t":"月光","a":"未注明歌手","g":"国风","m":"治愈","n":2,"p":"#","date":"","py":""},{"t":"很需要","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"春庭雪","a":"未注明歌手","g":"国风","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"九张机","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"我走后","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"天下","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"是你","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"不在","a":"未注明歌手","g":"流行","m":"伤感","n":2,"p":"#","date":"","py":""},{"t":"爱妃","a":"未注明歌手","g":"流行","m":"甜蜜","n":2,"p":"#","date":"","py":""},{"t":"沈园外","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"东风破","a":"未注明歌手","g":"国风","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"献天缘","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"扇子舞","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"唯一","a":"未注明歌手","g":"流行","m":"甜蜜","n":2,"p":"#","date":"","py":""},{"t":"慢慢","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"飘摇","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"舍得","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"海棠","a":"未注明歌手","g":"流行","m":"治愈","n":2,"p":"#","date":"","py":""},{"t":"半壶纱","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"刚刚好","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"讲真的","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"遇星","a":"未注明歌手","g":"流行","m":"治愈","n":2,"p":"#","date":"","py":""},{"t":"芊芊","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"孤城","a":"未注明歌手","g":"国风","m":"伤感","n":2,"p":"#","date":"","py":""},{"t":"借月","a":"未注明歌手","g":"国风","m":"治愈","n":2,"p":"#","date":"","py":""},{"t":"虹之间","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"心之火","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"棉花糖","a":"未注明歌手","g":"流行","m":"欢快","n":3,"p":"#","date":"","py":""},{"t":"听说你","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"爱一点","a":"未注明歌手","g":"流行","m":"甜蜜","n":3,"p":"#","date":"","py":""},{"t":"茉莉雨","a":"未注明歌手","g":"流行","m":"伤感","n":3,"p":"#","date":"","py":""},{"t":"游山恋","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"星月落","a":"未注明歌手","g":"国风","m":"治愈","n":3,"p":"#","date":"","py":""},{"t":"多幸运","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"路人甲","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"壁上观","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"胡广生","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"半山腰","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"须尽欢","a":"未注明歌手","g":"流行","m":"欢快","n":3,"p":"#","date":"","py":""},{"t":"相思瑶","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"杀破狼","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"芙蓉雨","a":"未注明歌手","g":"流行","m":"伤感","n":3,"p":"#","date":"","py":""},{"t":"千百度","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"乘风来","a":"未注明歌手","g":"国风","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"关键词","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"静悄悄","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"喜欢你","a":"未注明歌手","g":"流行","m":"甜蜜","n":3,"p":"#","date":"","py":""},{"t":"亲爱的","a":"未注明歌手","g":"流行","m":"甜蜜","n":3,"p":"#","date":"","py":""},{"t":"嘉宾","a":"未注明歌手","g":"流行","m":"平静","n":2,"p":"#","date":"","py":""},{"t":"红尘客栈","a":"未注明歌手","g":"国风","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"怎么了","a":"未注明歌手","g":"流行","m":"平静","n":3,"p":"#","date":"","py":""},{"t":"半城烟沙","a":"未注明歌手","g":"国风","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"再等冬天","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"认真的雪","a":"未注明歌手","g":"国风","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"我好想你","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"金风玉露","a":"未注明歌手","g":"国风","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"山有木兮","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"只要有你","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"如果当时","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"山水之间","a":"未注明歌手","g":"国风","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"天地龙鳞","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"一路向北","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"暖一杯茶","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"memories","a":"未注明歌手","g":"流行","m":"平静","n":8,"p":"M","date":"","py":"memories"},{"t":"梦幻诛仙","a":"未注明歌手","g":"国风","m":"治愈","n":4,"p":"#","date":"","py":""},{"t":"冬天的秘密","a":"未注明歌手","g":"流行","m":"伤感","n":5,"p":"#","date":"","py":""},{"t":"乌梅子酱","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"不是说说而已","a":"未注明歌手","g":"流行","m":"平静","n":6,"p":"#","date":"","py":""},{"t":"你答应我的事","a":"未注明歌手","g":"流行","m":"平静","n":6,"p":"#","date":"","py":""},{"t":"你的眼睛像星星","a":"未注明歌手","g":"流行","m":"甜蜜","n":7,"p":"#","date":"","py":""},{"t":"今夜有雨","a":"未注明歌手","g":"流行","m":"伤感","n":4,"p":"#","date":"","py":""},{"t":"在你的身边","a":"未注明歌手","g":"流行","m":"平静","n":5,"p":"#","date":"","py":""},{"t":"江湖之间","a":"未注明歌手","g":"国风","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"不能说的秘密","a":"未注明歌手","g":"流行","m":"伤感","n":6,"p":"#","date":"","py":""},{"t":"晚风遇见你","a":"未注明歌手","g":"国风","m":"甜蜜","n":5,"p":"#","date":"","py":""},{"t":"辞九门回忆","a":"未注明歌手","g":"流行","m":"平静","n":5,"p":"#","date":"","py":""},{"t":"云与海","a":"未注明歌手","g":"流行","m":"治愈","n":3,"p":"#","date":"","py":""},{"t":"明月天涯","a":"未注明歌手","g":"国风","m":"治愈","n":4,"p":"#","date":"","py":""},{"t":"断桥残雪","a":"未注明歌手","g":"国风","m":"伤感","n":4,"p":"#","date":"","py":""},{"t":"春江花月夜","a":"未注明歌手","g":"国风","m":"欢快","n":5,"p":"#","date":"","py":""},{"t":"我曾遇到一束光","a":"未注明歌手","g":"流行","m":"平静","n":7,"p":"#","date":"","py":""},{"t":"第57次取消发送","a":"未注明歌手","g":"流行","m":"平静","n":8,"p":"5","date":"","py":"57"},{"t":"大笑江湖","a":"未注明歌手","g":"国风","m":"欢快","n":4,"p":"#","date":"","py":""},{"t":"最后一页","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"带你去旅行","a":"未注明歌手","g":"流行","m":"欢快","n":5,"p":"#","date":"","py":""},{"t":"晚夜微雨问海棠","a":"未注明歌手","g":"流行","m":"伤感","n":7,"p":"#","date":"","py":""},{"t":"我爱你不问归期","a":"未注明歌手","g":"流行","m":"甜蜜","n":7,"p":"#","date":"","py":""},{"t":"呼吸决定","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"丢掉听觉","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"爱的就是你","a":"未注明歌手","g":"流行","m":"甜蜜","n":5,"p":"#","date":"","py":""},{"t":"全世界宣布爱你","a":"未注明歌手","g":"流行","m":"甜蜜","n":7,"p":"#","date":"","py":""},{"t":"被神明写的歌","a":"未注明歌手","g":"流行","m":"平静","n":6,"p":"#","date":"","py":""},{"t":"烟花易冷","a":"未注明歌手","g":"流行","m":"伤感","n":4,"p":"#","date":"","py":""},{"t":"我的楼兰","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"三生三世","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"可以不是你","a":"未注明歌手","g":"流行","m":"平静","n":5,"p":"#","date":"","py":""},{"t":"Always Online","a":"未注明歌手","g":"流行","m":"平静","n":13,"p":"A","date":"","py":"alwaysonline"},{"t":"海市蜃楼","a":"未注明歌手","g":"流行","m":"治愈","n":4,"p":"#","date":"","py":""},{"t":"飞鸟和蝉","a":"未注明歌手","g":"流行","m":"欢快","n":4,"p":"#","date":"","py":""},{"t":"不死之身","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"可惜没如果","a":"未注明歌手","g":"流行","m":"平静","n":5,"p":"#","date":"","py":""},{"t":"凌晨与午夜的距离","a":"未注明歌手","g":"流行","m":"伤感","n":8,"p":"#","date":"","py":""},{"t":"苏州城外的微笑","a":"未注明歌手","g":"国风","m":"欢快","n":7,"p":"#","date":"","py":""},{"t":"曾经你说","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"天若有情","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"星河水手","a":"未注明歌手","g":"流行","m":"治愈","n":4,"p":"#","date":"","py":""},{"t":"心愿便利贴","a":"未注明歌手","g":"流行","m":"甜蜜","n":5,"p":"#","date":"","py":""},{"t":"亲爱的那不是爱情","a":"未注明歌手","g":"流行","m":"甜蜜","n":8,"p":"#","date":"","py":""},{"t":"夏夜最后的烟火","a":"未注明歌手","g":"流行","m":"欢快","n":7,"p":"#","date":"","py":""},{"t":"霓虹甜心","a":"未注明歌手","g":"流行","m":"甜蜜","n":4,"p":"#","date":"","py":""},{"t":"一笑倾城","a":"未注明歌手","g":"国风","m":"欢快","n":4,"p":"#","date":"","py":""},{"t":"迟来的情话","a":"未注明歌手","g":"流行","m":"平静","n":5,"p":"#","date":"","py":""},{"t":"输了你赢了世界又如何","a":"未注明歌手","g":"流行","m":"平静","n":10,"p":"#","date":"","py":""},{"t":"爱不得忘不舍","a":"未注明歌手","g":"流行","m":"甜蜜","n":6,"p":"#","date":"","py":""},{"t":"漠河舞厅","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"天空之外","a":"未注明歌手","g":"流行","m":"治愈","n":4,"p":"#","date":"","py":""},{"t":"爱与不爱之间","a":"未注明歌手","g":"流行","m":"甜蜜","n":6,"p":"#","date":"","py":""},{"t":"银河爱情故事","a":"未注明歌手","g":"流行","m":"甜蜜","n":6,"p":"#","date":"","py":""},{"t":"直到遇见了你我只喜欢你","a":"未注明歌手","g":"流行","m":"甜蜜","n":11,"p":"#","date":"","py":""},{"t":"该死的懦弱","a":"未注明歌手","g":"流行","m":"平静","n":5,"p":"#","date":"","py":""},{"t":"爱都爱了","a":"未注明歌手","g":"流行","m":"甜蜜","n":4,"p":"#","date":"","py":""},{"t":"爱丫爱丫","a":"未注明歌手","g":"流行","m":"甜蜜","n":4,"p":"#","date":"","py":""},{"t":"雪下的的时候","a":"未注明歌手","g":"国风","m":"平静","n":6,"p":"#","date":"","py":""},{"t":"下辈子不一定还能遇见你","a":"未注明歌手","g":"流行","m":"甜蜜","n":11,"p":"#","date":"","py":""},{"t":"土坡上的狗尾巴草","a":"未注明歌手","g":"流行","m":"平静","n":8,"p":"#","date":"","py":""},{"t":"天行九歌","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"紫色烟花","a":"未注明歌手","g":"流行","m":"欢快","n":4,"p":"#","date":"","py":""},{"t":"我是真爱上你","a":"未注明歌手","g":"流行","m":"甜蜜","n":6,"p":"#","date":"","py":""},{"t":"总有一天你会出现在我身边","a":"未注明歌手","g":"流行","m":"平静","n":12,"p":"#","date":"","py":""},{"t":"我的秘密","a":"未注明歌手","g":"流行","m":"伤感","n":4,"p":"#","date":"","py":""},{"t":"姑娘在远方","a":"未注明歌手","g":"流行","m":"治愈","n":5,"p":"#","date":"","py":""},{"t":"姑娘别哭泣","a":"未注明歌手","g":"流行","m":"伤感","n":5,"p":"#","date":"","py":""},{"t":"爱不单行","a":"未注明歌手","g":"流行","m":"甜蜜","n":4,"p":"#","date":"","py":""},{"t":"俯首称臣","a":"未注明歌手","g":"流行","m":"平静","n":4,"p":"#","date":"","py":""},{"t":"下完这场雨","a":"未注明歌手","g":"流行","m":"伤感","n":5,"p":"#","date":"","py":""},{"t":"如果爱忘了","a":"未注明歌手","g":"流行","m":"甜蜜","n":5,"p":"#","date":"","py":""},{"t":"秋山别恋","a":"未注明歌手","g":"流行","m":"伤感","n":4,"p":"#","date":"","py":""},{"t":"今生你作伴","a":"未注明歌手","g":"流行","m":"平静","n":5,"p":"#","date":"","py":""},{"t":"曲终人亦散","a":"未注明歌手","g":"流行","m":"平静","n":5,"p":"#","date":"","py":""},{"t":"梦回花事了","a":"未注明歌手","g":"国风","m":"欢快","n":5,"p":"#","date":"","py":""}];
+
+/* 歌词只用于「三合一搜索」，没配就留空 */
+const LYRICS = {
+  "后会无期":"当一艘船沉入海底，当一个人成了谜",
+  "想去海边":"等一个自然而然的晴天，我想要带你去海边",
+  "勾指起誓":"你是信的开头，诗的内容，童话的结尾",
+  "风吹麦浪":"远处蔚蓝天空下，涌动着金色的麦浪",
+  "光年之外":"缘分让我们相遇乱世以外",
+  "一荤一素":"一张小方桌，有一荤一素",
+  "恋爱ING":"恋爱ING，happy ING",
+  "身骑白马":"我身骑白马走三关",
+  "普通DISCO":"普通的disco我们普通的摇",
+  "至少还有你":"我怕来不及，我要抱着你",
+  "旅行的意义":"你看过了许多美景，你看过了许多美女",
+  "最美的期待":"我拥抱着爱，当从梦中醒来"
+};
+
+/* ==================== 以下不用改 ==================== */
+const $  = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const FILTER_KEYS = ["g","b","p","m"];
+const state = { q:"", g:"", b:"", p:"", m:"", sort:"default" };
+
+/* 常用节点缓存 + 拉条节点（放最前面，避免下方函数引用时还没初始化） */
+const rail=$("#rail"), rThumb=$("#railThumb"), rTicks=$("#railTicks"), rBubble=$("#railBubble");
+const ui = {
+  q:$("#q"), clearQ:$("#clearQ"), rc:$("#rc"), grid:$("#grid"), badge:$("#fabBadge"), sortMini:$("#sortMini"),
+  total:$("#totalPill"), fw:$("#filterWrap"), sw:$("#sortWrap"), bd:$("#backdrop"),
+  filterToggle:$("#filterToggle"), sortToggle:$("#sortToggle")
+};
+
+/* ---- 曲库自查：改曲库后如果控制台出现黄色警告，按提示修数据即可 ---- */
+const DATE_RE = /^(\d{4})-(\d{2})$/;
+function checkSongs(){
+  const bad = [], seen = {};
+  RAW.forEach((s,i)=>{
+    const miss = ["t","a","g","m","n","p","date","py"].filter(k=>s[k]===undefined||s[k]==="");
+    if(miss.length) bad.push("第"+(i+1)+"首缺字段："+miss.join("、"));
+    if(s.date && !DATE_RE.test(String(s.date))) bad.push("第"+(i+1)+"首 date 应为 YYYY-MM 格式（当前："+s.date+"）");
+    if(s.t){
+      if(seen[s.t]!==undefined) bad.push("歌名重复：「"+s.t+"」（第"+seen[s.t]+"首和第"+(i+1)+"首），排序基准会错乱");
+      else seen[s.t]=i+1;
+    }
+  });
+  if(bad.length) console.warn("曲库数据自查发现 "+bad.length+" 处问题：\n"+bad.join("\n"));
+}
+checkSongs();
+
+/* ---- 归一化：脏数据在这里兜底，后面筛选/排序/渲染只读预处理字段，不再反复 slice/toLowerCase ---- */
+const SONGS = RAW.map((s,i)=>{
+  const t = String(s.t||"").trim(), date = DATE_RE.test(String(s.date||"")) ? String(s.date) : "";
+  const lyric = LYRICS[t]||"";
+  return {
+    t, date, lyric,
+    a:String(s.a||""), g:String(s.g||""), m:String(s.m||""), n:+s.n||0, p:String(s.p||""), py:String(s.py||""),
+    year: date ? date.slice(0,4) : "", month: date ? Number(date.slice(5,7)) : 0,
+    artists: String(s.a||"").split("/").map(x=>x.trim()).filter(Boolean),
+    lt:t.toLowerCase(), la:String(s.a||"").toLowerCase(), ll:lyric.toLowerCase(),
+    _i:i
+  };
+}).filter(s=>s.t);
+
+const uniq = arr => [...new Set(arr)].filter(Boolean);
+const GENRES  = uniq(SONGS.map(s=>s.g));
+const MOODS   = uniq(SONGS.map(s=>s.m));
+const YEARS   = uniq(SONGS.map(s=>s.year)).sort().reverse();
+const LETTERS = uniq(SONGS.map(s=>s.p)).sort();
+const BUCKETS = uniq(SONGS.map(s=>s.n)).sort((a,b)=>a-b);
+/* 合作歌手按「/」拆开，拆完的每个人都能单独筛到；按出现次数降序 */
+const ARTIST_COUNT = SONGS.reduce((c,s)=>(s.artists.forEach(x=>c[x]=(c[x]||0)+1), c), {});
+const ARTISTS = Object.keys(ARTIST_COUNT).sort((a,b)=>ARTIST_COUNT[b]-ARTIST_COUNT[a]);
+
+/* ---- 筛选 chips ---- */
+function buildChips(key, values, {label=v=>v, letter=false, allText="全部"}={}){
+  const cls = "chip"+(letter?" letter":"");
+  $('.fchips[data-key="'+key+'"]').innerHTML =
+    '<button class="'+cls+' on" data-v="">'+allText+'</button>' +
+    values.map(v=>'<button class="'+cls+'" data-v="'+esc(v)+'">'+esc(label(v))+'</button>').join("");
+}
+buildChips("g", GENRES);
+buildChips("b", BUCKETS, {label:v=>v+"字"});
+buildChips("p", LETTERS, {letter:true, allText:"全"});
+buildChips("m", MOODS);
+
+function selectChip(box, v){
+  box.querySelectorAll(".chip").forEach(x=>x.classList.toggle("on", x.dataset.v===v));
+}
+$$(".fchips").forEach(box=>box.addEventListener("click", e=>{
+  const c = e.target.closest(".chip"); if(!c) return;
+  state[box.dataset.key] = c.dataset.v;
+  selectChip(box, c.dataset.v);
+  render();
+}));
+
+/* ---- 每个筛选组的「还有更多」提示：内容超出一屏时显示底部渐隐 + 标题提示，滚到底撤掉；放得下就不显示 ---- */
+function syncScrollHint(group){
+  const box = group.querySelector(".fchips");
+  const more = box.scrollHeight > box.clientHeight + 1;
+  group.classList.toggle("more", more);
+  group.classList.toggle("atend", !more || box.scrollTop + box.clientHeight >= box.scrollHeight - 2);
+}
+function syncAllScrollHints(){ $$(".fscroll .fchips").forEach(box=>syncScrollHint(box.closest(".fgroup"))); }
+$$(".fscroll .fchips").forEach(box=>{
+  syncScrollHint(box.closest(".fgroup"));
+  box.addEventListener("scroll", ()=>syncScrollHint(box.closest(".fgroup")), {passive:true});
+});
+window.addEventListener("resize", ()=>schedule("hint", syncAllScrollHints));
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(syncAllScrollHints);
+
+/* ---- 搜索（歌名 / 歌手 / 歌词）---- 中文输入法上屏前不刷新，击键渲染加防抖 ---- */
+let composing = false, qT = 0;
+function renderDebounced(){ clearTimeout(qT); qT = setTimeout(render, 120); }
+function clearSearch(){ state.q=""; ui.q.value=""; ui.clearQ.classList.remove("show"); }
+ui.q.addEventListener("compositionstart", ()=>{ composing = true; });
+ui.q.addEventListener("compositionend",   ()=>{ composing = false; render(); });
+ui.q.addEventListener("input", e=>{
+  state.q = e.target.value;
+  ui.clearQ.classList.toggle("show", !!state.q);
+  if(!composing) renderDebounced();
+});
+ui.clearQ.addEventListener("click", ()=>{ clearSearch(); render(); });
+ui.q.addEventListener("keydown", e=>{ if(e.key==="Escape") ui.clearQ.click(); });
+
+/* ---- 抽屉与弹窗：iOS 锁滚动时记忆位置，关闭后还原 ---- */
+const fw = ui.fw, sw = ui.sw, bd = ui.bd;
+let lockY = 0, wasLock = false;
+function syncLock(){
+  const lock = fw.classList.contains("open") || sw.classList.contains("open") || !!$(".modal.show");
+  document.body.classList.toggle("lock", lock);
+  if(lock && !wasLock){
+    lockY = window.scrollY;
+    document.body.style.top = -lockY + "px";
+  }else if(!lock && wasLock){
+    document.body.style.top = "";
+    window.scrollTo(0, lockY);
+  }
+  wasLock = lock;
+  rail.classList.toggle("dim", lock);
+  if(!lock) railRefresh();
+}
+function drawer(which){
+  fw.classList.toggle("open", which==="filter");
+  sw.classList.toggle("open", which==="sort");
+  bd.classList.toggle("show", !!which);
+  ui.filterToggle.setAttribute("aria-expanded", which==="filter");
+  ui.sortToggle.setAttribute("aria-expanded", which==="sort");
+  syncLock();
+}
+function openModal(id){ $("#"+id).classList.add("show"); syncLock(); }
+function closeModal(id){ $("#"+id).classList.remove("show"); syncLock(); }
+ui.filterToggle.addEventListener("click", ()=>drawer(fw.classList.contains("open") ? false : "filter"));
+ui.sortToggle.addEventListener("click",   ()=>drawer(sw.classList.contains("open") ? false : "sort"));
+bd.addEventListener("click", ()=>drawer(false));
+$("#doneFilter").addEventListener("click", ()=>drawer(false));
+$("#doneSort").addEventListener("click",   ()=>drawer(false));
+
+/* ---- 桌面按 Esc 关闭：先关弹窗，再关抽屉（搜索框聚焦时留给它自己清空） ---- */
+document.addEventListener("keydown", e=>{
+  if(e.key!=="Escape") return;
+  if(e.target && e.target.id==="q") return;
+  const m = $(".modal.show");
+  if(m){ closeModal(m.id); return; }
+  if(fw.classList.contains("open") || sw.classList.contains("open")) drawer(false);
+});
+
+/* ---- 排序 ---- */
+const SORT_LABEL = {default:"默认", alpha:"拼音", date:"发行"};
+function setSort(key){
+  state.sort = key;
+  $$(".sortopt").forEach(x=>x.classList.toggle("on", x.dataset.sort===key));
+  ui.sortMini.textContent = SORT_LABEL[key];
+}
+$$(".sortopt").forEach(btn=>btn.addEventListener("click", ()=>{ setSort(btn.dataset.sort); render(); }));
+
+/* ---- 清空（含排序一并回到默认） ---- */
+function resetAll(){
+  clearSearch();
+  FILTER_KEYS.forEach(k=>{
+    state[k] = "";
+    selectChip($('.fchips[data-key="'+k+'"]'), "");
+  });
+  setSort("default");
+  render();
+}
+$("#resetAll").addEventListener("click", resetAll);
+$("#resetLink").addEventListener("click", resetAll);
+
+/* ---- 过滤 + 排序（全部读归一化字段） ---- */
+function filtered(){
+  const q = state.q.trim().toLowerCase();
+  return SONGS.filter(s=>
+    (!q || s.lt.includes(q) || s.la.includes(q) || s.ll.includes(q)) &&
+    (!state.g || s.g===state.g) &&
+    (!state.b || String(s.n)===state.b) &&
+    (!state.p || s.p===state.p) &&
+    (!state.m || s.m===state.m)
+  );
+}
+function compare(a,b){
+  if(state.sort==="alpha") return a.py.localeCompare(b.py) || a._i-b._i;
+  if(state.sort==="date")  return a.date.localeCompare(b.date) || a._i-b._i;
+  return a._i-b._i;
+}
+
+/* ---- 渲染 ---- */
+function render(){
+  const list = filtered().sort(compare);
+  ui.rc.textContent = list.length;
+
+  const active = FILTER_KEYS.filter(k=>state[k]).length;
+  ui.badge.classList.toggle("show", !!active);
+  ui.badge.textContent = active;
+
+  if(!list.length){
+    ui.grid.innerHTML = '<div class="empty inkbox">没找到这首歌的线索<br>换个字，或者把筛选放宽一点</div>';
+  }else{
+    const q = state.q.trim().toLowerCase();
+    ui.grid.innerHTML = list.map((s,i)=>{
+      const hit = q && s.ll.includes(q);
+      return '<article class="card inkbox press">'+
+        '<span class="no">'+String(i+1).padStart(2,"0")+'</span>'+
+        '<div class="ct">'+esc(s.t)+'</div>'+
+        '<div class="ca">'+esc(s.a)+'</div>'+
+        (hit ? '<div class="lyricmatch">「'+esc(s.lyric)+'」</div>' : '')+
+        '<div class="tags"><span class="tag g">'+esc(s.g)+'</span><span class="tag">'+esc(s.m)+'</span><span class="meta">'+s.n+'字 '+esc(s.p)+'</span></div>'+
+        '<div class="releasedate">'+(s.date ? s.year+' 年 '+s.month+' 月 · 发行' : '发行日期未知')+'</div>'+
+        '<button class="copy inkbox press" data-t="'+esc(s.t)+'">复制歌名</button>'+
+        '</article>';
+    }).join("");
+  }
+  railRefresh();
+}
+
+/* ---- 复制 ---- */
+ui.grid.addEventListener("click", e=>{
+  const b = e.target.closest(".copy"); if(!b) return;
+  copyText(b.dataset.t, "已复制《"+b.dataset.t+"》，去点歌吧");
+});
+function fallbackCopy(t, done){
+  const ta = document.createElement("textarea");
+  ta.value = t; ta.style.position="fixed"; ta.style.opacity="0";
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try{ ok = document.execCommand("copy"); }catch(e){}
+  document.body.removeChild(ta);
+  ok ? done() : toast("复制失败，长按歌名手动复制");
+}
+function copyText(t, msg){
+  const done = ()=>toast(msg);
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(done).catch(()=>fallbackCopy(t, done));
+  } else fallbackCopy(t, done);
+}
+let tid;
+function toast(msg){
+  const el = $("#toast");
+  el.textContent = msg; el.classList.add("show");
+  clearTimeout(tid); tid = setTimeout(()=>el.classList.remove("show"), 1800);
+}
+
+/* ---- 右侧常驻滚动拉条 ----
+   1) 滑块长度 = 可视区高度 / 页面总高度。曲目越多页面越长，滑块越短、可拉动行程越长
+   2) 拉动比例 = 页面滚动比例。拉到一半就滚到页面一半，双向同步
+   3) 拉条上每首歌一条刻度线；拖动时气泡显示「第 X / N 首」 */
+const RAIL_PAD=4, RAIL_BORDER=3, RAIL_MIN_THUMB=34, RAIL_MAX_TICKS=160, BUBBLE_HOLD=900;
+let rDrag=false, rStartY=0, rStartTop=0, rBT=null, lastMoveT=0, cardCount=0, rInner=0, rTh=0;
+
+const docH = ()=>Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+const maxScroll = ()=>Math.max(0, docH()-window.innerHeight);
+
+/* 量一次每首歌卡片在页面里的位置，顺手把刻度线画出来 */
+function railMeasure(){
+  const cards = $$("#grid .card");
+  cardCount = cards.length;
+  rInner = rail.clientHeight - RAIL_PAD*2;
+  const sy = window.scrollY, dh = docH();
+  const tops = [...cards].map(c=>c.getBoundingClientRect().top+sy);
+  rTicks.innerHTML = (cardCount && cardCount<=RAIL_MAX_TICKS)
+    ? tops.map(t=>'<i style="top:'+Math.min(rInner-2,Math.max(0,t/dh*rInner)).toFixed(1)+'px"></i>').join("")
+    : "";
+}
+/* 页面滚动 / 尺寸变化时，把滑块长度和位置同步回来 */
+function railSync(){
+  if(document.body.classList.contains("lock")) return;
+  const ms = maxScroll();
+  rTh = ms>0 ? Math.max(RAIL_MIN_THUMB, Math.round(rail.clientHeight*window.innerHeight/docH())) : rInner;
+  const travel = Math.max(0, rInner-rTh);
+  const ratio = ms>0 ? Math.min(1, Math.max(0, window.scrollY/ms)) : 0;
+  const top = RAIL_PAD + ratio*travel;
+  rThumb.style.height = rTh+"px";
+  rThumb.style.top = top+"px";
+  rBubble.style.top = (top+rTh/2)+"px";
+  rail.classList.toggle("idle", ms<=0);
+  let text;
+  if(!cardCount) text = "没有曲目";
+  else if(ms<=0) text = "共 "+cardCount+" 首";
+  else text = "第 "+Math.min(cardCount, Math.max(1, Math.ceil(ratio*cardCount)))+" / "+cardCount+" 首";
+  rBubble.textContent = text;
+  rail.setAttribute("aria-valuenow", Math.round(ratio*100));
+  rail.setAttribute("aria-valuetext", text);
+}
+function railRefresh(){ railMeasure(); railSync(); }
+
+/* 气泡：滚动中只保证可见；停止滚动 BUBBLE_HOLD 毫秒后再隐藏（一次滚动最多两个定时器） */
+function bubbleHide(){
+  const left = BUBBLE_HOLD-(Date.now()-lastMoveT);
+  if(left>0){ rBT = setTimeout(bubbleHide, left); return; }
+  rBT = null;
+  if(!rDrag) rBubble.classList.remove("show");
+}
+function bubbleShow(){
+  rBubble.classList.add("show");
+  lastMoveT = Date.now();
+  if(!rBT) rBT = setTimeout(bubbleHide, BUBBLE_HOLD);
+}
+
+/* 单一 rAF 调度器：滚动、尺寸变化共用 */
+const rafQueue = {};
+function schedule(key, fn){
+  if(rafQueue[key]) return;
+  rafQueue[key] = requestAnimationFrame(()=>{ rafQueue[key]=0; fn(); });
+}
+window.addEventListener("scroll", ()=>schedule("scroll", ()=>{ railSync(); bubbleShow(); }), {passive:true});
+window.addEventListener("resize", ()=>schedule("resize", railRefresh));
+if(window.ResizeObserver) new ResizeObserver(()=>schedule("resize", railRefresh)).observe(document.body);
+
+/* 拖动滑块 → 页面跟随 */
+rThumb.addEventListener("pointerdown", e=>{
+  if(document.body.classList.contains("lock") || maxScroll()<=0) return;
+  rDrag = true; rail.classList.add("drag");
+  rStartY = e.clientY; rStartTop = parseFloat(rThumb.style.top)||RAIL_PAD;
+  rThumb.setPointerCapture(e.pointerId);
+  bubbleShow();
+  e.preventDefault(); e.stopPropagation();
+});
+rThumb.addEventListener("pointermove", e=>{
+  if(!rDrag) return;
+  const travel = Math.max(0, rInner-rTh);
+  const top = Math.min(RAIL_PAD+travel, Math.max(RAIL_PAD, rStartTop+e.clientY-rStartY));
+  window.scrollTo(0, (travel>0 ? (top-RAIL_PAD)/travel : 0)*maxScroll());
+});
+function railDragEnd(){
+  if(!rDrag) return;
+  rDrag = false; rail.classList.remove("drag");
+  bubbleShow(); /* 松手后让气泡再停留 BUBBLE_HOLD 毫秒 */
+}
+rThumb.addEventListener("pointerup", railDragEnd);
+rThumb.addEventListener("pointercancel", railDragEnd);
+
+/* 点按拉条空白处 → 跳到对应位置 */
+rail.addEventListener("pointerdown", e=>{
+  if(e.target===rThumb || document.body.classList.contains("lock")) return;
+  const ms = maxScroll(); if(ms<=0) return;
+  const travel = Math.max(0, rInner-rTh);
+  const y = e.clientY - rail.getBoundingClientRect().top - RAIL_BORDER - RAIL_PAD - rTh/2;
+  const ratio = travel>0 ? Math.min(1, Math.max(0, y/travel)) : 0;
+  window.scrollTo({top:ratio*ms, behavior:"smooth"});
+  bubbleShow();
+});
+
+/* 键盘可用：聚焦拉条后方向键 / PageUp / PageDown / Home / End */
+rail.addEventListener("keydown", e=>{
+  const ms = maxScroll(); if(ms<=0) return;
+  let y = window.scrollY;
+  if(e.key==="ArrowDown") y+=70;
+  else if(e.key==="ArrowUp") y-=70;
+  else if(e.key==="PageDown") y+=window.innerHeight*.9;
+  else if(e.key==="PageUp") y-=window.innerHeight*.9;
+  else if(e.key==="Home") y=0;
+  else if(e.key==="End") y=ms;
+  else return;
+  e.preventDefault();
+  window.scrollTo(0, Math.min(ms, Math.max(0,y)));
+});
+
+/* ---- 随机抽一首（尊重当前筛选和搜索，条件选不出歌时给提示；随机不需要排序） ---- */
+let pick = null, timer = null;
+function spin(){
+  const pool = filtered(), seal = $("#randomSeal"), res = $("#randResult");
+  res.classList.remove("show");
+  clearTimeout(timer);
+  seal.classList.remove("spinning");
+  if(!pool.length){
+    pick = null;
+    $("#randStatus").textContent = "当前条件下没有可选的歌，放宽筛选再试";
+    return;
+  }
+  pick = pool[Math.floor(Math.random()*pool.length)];
+  void seal.offsetWidth;
+  seal.classList.add("spinning");
+  $("#randStatus").textContent = "寻曲中…";
+  timer = setTimeout(()=>{
+    seal.classList.remove("spinning");
+    $("#randStatus").textContent = "就它了";
+    $("#randTitle").textContent = pick.t;
+    $("#randArtist").textContent = pick.a;
+    $("#randTags").innerHTML = '<span class="tag g">'+esc(pick.g)+'</span>'+
+      '<span class="tag">'+esc(pick.m)+'</span>'+
+      '<span class="tag">'+pick.n+'字 '+esc(pick.p)+'</span>';
+    res.classList.add("show");
+  }, 900);
+}
+$("#btnRandom").addEventListener("click", ()=>{ openModal("randModal"); spin(); });
+$("#randAgain").addEventListener("click", spin);
+$("#randCopy").addEventListener("click", ()=>{ if(pick) copyText(pick.t, "已复制《"+pick.t+"》"); });
+$("#randClose").addEventListener("click", ()=>closeModal("randModal"));
+$("#randModal").addEventListener("click", e=>{ if(e.target.id==="randModal") closeModal("randModal"); });
+
+/* ---- 启动 ---- */
+ui.total.textContent = SONGS.length + " 首";
+render();
+bubbleShow();
+</script>
+</body>
+</html>
